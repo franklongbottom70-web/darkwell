@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>darkwell — Generador de Prompts Literarios</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1c1c1c;
+    --parchment: #ededeb;
+    --gold: #888;
+    --rust: #333;
+    --sage: #666;
+    --cream: #f6f5f3;
+    --shadow: rgba(0,0,0,0.10);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--parchment);
+    color: var(--ink);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Paper texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    text-align: center;
+    padding: 60px 20px 40px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .ornament {
+    color: var(--gold);
+    font-size: 1.4rem;
+    letter-spacing: 0.5em;
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-family: 'IM Fell English', serif;
+    font-size: clamp(2.8rem, 6vw, 5rem);
+    font-weight: 400;
+    font-style: italic;
+    color: var(--ink);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    margin-top: 14px;
+    font-size: 1.05rem;
+    color: var(--sage);
+    letter-spacing: 0.08em;
+    font-style: italic;
+  }
+
+  .divider {
+    width: 120px;
+    height: 1px;
+    background: linear-gradient(to right, transparent, #aaa, transparent);
+    margin: 30px auto;
+  }
+
+  main {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Input section */
+  .input-section {
+    background: var(--cream);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 2px;
+    padding: 36px;
+    box-shadow: 0 4px 30px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.8);
+    position: relative;
+  }
+
+  .input-section::before {
+    content: '';
+    position: absolute;
+    top: 6px; left: 6px; right: 6px; bottom: 6px;
+    border: 1px solid rgba(201,168,76,0.12);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  .section-label {
+    font-family: 'IM Fell English', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 28px;
+    border-bottom: 1px solid rgba(201,168,76,0.25);
+  }
+
+  .tab {
+    padding: 10px 20px;
+    background: none;
+    border: none;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    color: var(--sage);
+    cursor: pointer;
+    position: relative;
+    transition: color 0.2s;
+    letter-spacing: 0.03em;
+  }
+
+  .tab:hover { color: var(--ink); }
+
+  .tab.active {
+    color: var(--rust);
+    font-style: italic;
+  }
+
+  .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0; right: 0;
+    height: 2px;
+    background: var(--gold);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  textarea, input[type="text"], input[type="url"] {
+    width: 100%;
+    background: rgba(255,255,255,0.6);
+    border: 1px solid rgba(201,168,76,0.35);
+    border-radius: 1px;
+    padding: 14px 16px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.05rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.25s, box-shadow 0.25s;
+    resize: vertical;
+  }
+
+  textarea { min-height: 100px; line-height: 1.6; }
+
+  textarea:focus, input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(201,168,76,0.1);
+  }
+
+  textarea::placeholder, input::placeholder {
+    color: #a09070;
+    font-style: italic;
+  }
+
+  /* Form modes */
+  .form-row { margin-bottom: 16px; }
+
+  .image-upload-area {
+    border: 2px dashed rgba(201,168,76,0.4);
+    border-radius: 2px;
+    padding: 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    background: rgba(255,255,255,0.4);
+  }
+
+  .image-upload-area:hover, .image-upload-area.dragover {
+    border-color: var(--gold);
+    background: rgba(201,168,76,0.05);
+  }
+
+  .image-upload-area input { display: none; }
+
+  .upload-icon { font-size: 2.5rem; margin-bottom: 8px; display: block; }
+
+  .upload-text {
+    font-style: italic;
+    color: var(--sage);
+    font-size: 1rem;
+  }
+
+  #image-preview {
+    max-width: 100%;
+    max-height: 200px;
+    margin: 14px auto 0;
+    display: none;
+    border-radius: 2px;
+    border: 1px solid rgba(201,168,76,0.3);
+  }
+
+  /* Options */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 24px;
+  }
+
+  select {
+    width: 100%;
+    background: rgba(255,255,255,0.6);
+    border: 1px solid rgba(201,168,76,0.35);
+    border-radius: 1px;
+    padding: 10px 14px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    color: var(--ink);
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+
+  select:focus { border-color: var(--gold); }
+
+  /* Generate button */
+  .btn-generate {
+    width: 100%;
+    margin-top: 24px;
+    padding: 16px;
+    background: var(--ink);
+    color: var(--parchment);
+    border: none;
+    font-family: 'IM Fell English', serif;
+    font-size: 1.1rem;
+    font-style: italic;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-generate::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 40%, rgba(201,168,76,0.15) 100%);
+  }
+
+  .btn-generate:hover {
+    background: #333;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+  }
+
+  .btn-generate:active { transform: translateY(0); }
+
+  .btn-generate:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Loading */
+  .loading-dots {
+    display: inline-flex;
+    gap: 4px;
+    vertical-align: middle;
+  }
+
+  .loading-dots span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: dot-pulse 1.2s ease-in-out infinite;
+  }
+
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes dot-pulse {
+    0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
+
+  /* Output section */
+  #output-section {
+    margin-top: 40px;
+    display: none;
+    animation: fadeInUp 0.6s ease;
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .output-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .output-title {
+    font-family: 'IM Fell English', serif;
+    font-size: 1.2rem;
+    font-style: italic;
+    color: var(--sage);
+    letter-spacing: 0.05em;
+  }
+
+  .prompts-grid {
+    display: grid;
+    gap: 20px;
+  }
+
+  .prompt-card {
+    background: var(--cream);
+    border: 1px solid rgba(201,168,76,0.25);
+    padding: 28px 30px;
+    position: relative;
+    box-shadow: 0 2px 16px var(--shadow);
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+    animation: cardAppear 0.5s ease forwards;
+    opacity: 0;
+  }
+
+  .prompt-card:nth-child(2) { animation-delay: 0.1s; }
+  .prompt-card:nth-child(3) { animation-delay: 0.2s; }
+  .prompt-card:nth-child(4) { animation-delay: 0.3s; }
+
+  @keyframes cardAppear {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .prompt-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px var(--shadow);
+    border-color: rgba(201,168,76,0.5);
+  }
+
+  .prompt-number {
+    position: absolute;
+    top: -12px; left: 20px;
+    background: var(--ink);
+    color: var(--cream);
+    font-family: 'IM Fell English', serif;
+    font-size: 0.8rem;
+    font-style: italic;
+    padding: 2px 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .prompt-form-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--rust);
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  .prompt-text {
+    font-size: 1.08rem;
+    line-height: 1.75;
+    color: var(--ink);
+  }
+
+  .prompt-text em { color: var(--rust); }
+
+  .prompt-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+    justify-content: flex-end;
+  }
+
+  .btn-small {
+    padding: 6px 16px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.9rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.2s;
+  }
+
+  .btn-copy {
+    background: transparent;
+    border-color: var(--sage);
+    color: var(--sage);
+  }
+
+  .btn-copy:hover {
+    background: var(--sage);
+    color: var(--cream);
+  }
+
+  .btn-expand {
+    background: transparent;
+    border-color: var(--gold);
+    color: var(--rust);
+    font-style: italic;
+  }
+
+  .btn-expand:hover {
+    background: var(--gold);
+    color: var(--ink);
+  }
+
+  /* Expanded writing area */
+  .writing-area {
+    display: none;
+    margin-top: 16px;
+    border-top: 1px solid rgba(201,168,76,0.2);
+    padding-top: 16px;
+  }
+
+  .writing-area textarea {
+    min-height: 160px;
+    background: rgba(255,255,255,0.5);
+    font-size: 1rem;
+    line-height: 1.8;
+  }
+
+  /* Copy feedback */
+  .copy-feedback {
+    position: fixed;
+    bottom: 30px; right: 30px;
+    background: var(--ink);
+    color: var(--parchment);
+    padding: 12px 22px;
+    font-family: 'Outfit', sans-serif;
+    font-style: italic;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 20px var(--shadow);
+    z-index: 1000;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    pointer-events: none;
+  }
+
+  .copy-feedback.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Error */
+  .error-msg {
+    background: rgba(139,58,42,0.08);
+    border: 1px solid rgba(139,58,42,0.3);
+    border-left: 3px solid var(--rust);
+    padding: 14px 18px;
+    color: var(--rust);
+    font-style: italic;
+    margin-top: 16px;
+    display: none;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+
+  .regen-btn {
+    display: block;
+    margin: 20px auto 0;
+    padding: 10px 28px;
+    background: transparent;
+    border: 1px solid var(--ink);
+    color: var(--ink);
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    font-size: 1rem;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.2s;
+  }
+
+  .regen-btn:hover {
+    background: var(--ink);
+    color: var(--cream);
+  }
+
+  footer {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--sage);
+    font-style: italic;
+    font-size: 0.9rem;
+    position: relative;
+    z-index: 1;
+    opacity: 0.7;
+  }
+
+  .custom-input {
+    width: 100%;
+    background: rgba(255,255,255,0.6);
+    border: 1px dashed rgba(0,0,0,0.3);
+    border-radius: 1px;
+    padding: 10px 14px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.25s;
+    font-style: italic;
+  }
+  .custom-input:focus { border-color: var(--ink); border-style: solid; }
+
+  select optgroup { font-style: normal; font-weight: 600; color: var(--sage); }
+
+  @media (max-width: 600px) {
+    .options-grid { grid-template-columns: 1fr; }
+    .input-section { padding: 24px 20px; }
+    h1 { font-size: 2.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="ornament">✦ ✦ ✦</span>
+  <h1>darkwell</h1>
+  <p class="subtitle">Generador de Prompts para Escritura Literaria</p>
+  <div class="divider"></div>
+</header>
+
+<main>
+  <div class="input-section">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('frase', this)">Frase o idea</button>
+      <button class="tab" onclick="switchTab('url', this)">Enlace / Video</button>
+      <button class="tab" onclick="switchTab('imagen', this)">Imagen</button>
+      <button class="tab" onclick="switchTab('libre', this)">Combinado</button>
+    </div>
+
+    <!-- Tab: Frase -->
+    <div id="tab-frase" class="tab-panel active">
+      <span class="section-label">Tu semilla creativa</span>
+      <textarea id="input-frase" placeholder="Escribe una frase, un verso, un pensamiento, un recuerdo... Lo que quieras transformar en literatura." rows="4"></textarea>
+    </div>
+
+    <!-- Tab: URL/Video -->
+    <div id="tab-url" class="tab-panel">
+      <span class="section-label">Enlace de video, artículo o contenido web</span>
+      <div class="form-row">
+        <input type="url" id="input-url" placeholder="https://www.youtube.com/... o cualquier URL">
+      </div>
+      <span class="section-label" style="margin-top:14px">Describe brevemente qué ves o sientes (opcional)</span>
+      <textarea id="input-url-desc" placeholder="Puedes agregar notas sobre el video, qué te evoca, un momento específico..." rows="3"></textarea>
+    </div>
+
+    <!-- Tab: Imagen -->
+    <div id="tab-imagen" class="tab-panel">
+      <span class="section-label">Sube una imagen que te inspire</span>
+      <div class="image-upload-area" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <input type="file" id="file-input" accept="image/*" onchange="handleImageUpload(event)">
+        <span class="upload-icon">🖼</span>
+        <p class="upload-text">Haz clic o arrastra una imagen aquí</p>
+        <img id="image-preview" alt="Vista previa">
+      </div>
+      <div class="form-row" style="margin-top:16px">
+        <span class="section-label">¿Qué ves? ¿Qué sientes al mirarla?</span>
+        <textarea id="input-img-desc" placeholder="Describe lo que observas o lo que te transmite la imagen..." rows="3"></textarea>
+      </div>
+    </div>
+
+    <!-- Tab: Combinado -->
+    <div id="tab-libre" class="tab-panel">
+      <span class="section-label">Mezcla libre — usa todo lo que quieras</span>
+      <textarea id="input-libre" placeholder="Combina lo que quieras: una frase + descripción de imagen + enlace + estado de ánimo + contexto de tu historia RP. Cuanto más aportes, más rico el prompt." rows="6"></textarea>
+    </div>
+
+    <!-- Options -->
+    <div class="options-grid">
+      <div>
+        <span class="section-label">Forma literaria</span>
+        <select id="forma" onchange="toggleCustom('forma')">
+          <optgroup label="— Clásicas —">
+            <option value="poema lírico">Poema lírico</option>
+            <option value="haiku / micropoesía">Haiku / Micropoesía</option>
+            <option value="prosa poética">Prosa poética</option>
+            <option value="soneto">Soneto</option>
+            <option value="oda">Oda</option>
+            <option value="elegía">Elegía</option>
+            <option value="carta literaria">Carta literaria</option>
+            <option value="monólogo dramático">Monólogo dramático</option>
+          </optgroup>
+          <optgroup label="— Narrativas —">
+            <option value="cuento corto / flash fiction">Flash fiction</option>
+            <option value="fragmento narrativo">Fragmento narrativo</option>
+            <option value="diario íntimo">Diario íntimo</option>
+            <option value="fábula oscura">Fábula oscura</option>
+            <option value="relato en segunda persona">Relato en 2ª persona</option>
+          </optgroup>
+          <optgroup label="— Oscuras / Góticas —">
+            <option value="poema gótico">Poema gótico</option>
+            <option value="lamento fúnebre">Lamento fúnebre</option>
+            <option value="conjuro poético">Conjuro poético</option>
+            <option value="pesadilla narrada">Pesadilla narrada</option>
+            <option value="epitafio literario">Epitafio literario</option>
+            <option value="monólogo de un villano">Monólogo de un villano</option>
+            <option value="carta desde el inframundo">Carta desde el inframundo</option>
+          </optgroup>
+          <optgroup label="— Contemporáneas —">
+            <option value="poema visual / experimental">Poema experimental</option>
+            <option value="spoken word">Spoken word</option>
+            <option value="microficción de terror">Microficción de terror</option>
+            <option value="stream of consciousness">Stream of consciousness</option>
+            <option value="post de red social literario">Post literario (red social)</option>
+          </optgroup>
+          <option value="libre">✦ Libre (la IA elige)</option>
+          <option value="custom">✎ Escribir la mía...</option>
+        </select>
+        <input type="text" id="forma-custom" class="custom-input" placeholder="Describe tu forma literaria..." style="display:none; margin-top:8px">
+      </div>
+
+      <div>
+        <span class="section-label">Tono / Atmósfera</span>
+        <select id="tono" onchange="toggleCustom('tono')">
+          <optgroup label="— Oscuros —">
+            <option value="melancólico y desolado">Melancólico</option>
+            <option value="oscuro y misterioso">Oscuro y misterioso</option>
+            <option value="gótico y sombrío">Gótico y sombrío</option>
+            <option value="desesperado y visceral">Desesperado y visceral</option>
+            <option value="perturbador y surreal">Perturbador y surreal</option>
+            <option value="frío y nihilista">Frío y nihilista</option>
+            <option value="lúgubre y contemplativo">Lúgubre y contemplativo</option>
+          </optgroup>
+          <optgroup label="— Luminosos —">
+            <option value="esperanzador">Esperanzador</option>
+            <option value="sereno y contemplativo">Sereno y contemplativo</option>
+            <option value="nostálgico y cálido">Nostálgico y cálido</option>
+            <option value="romántico y apasionado">Romántico y apasionado</option>
+          </optgroup>
+          <optgroup label="— Complejos —">
+            <option value="irónico y sardónico">Irónico / Sardónico</option>
+            <option value="onírico y surreal">Onírico / Surreal</option>
+            <option value="tenso y claustrofóbico">Tenso y claustrofóbico</option>
+            <option value="erótico y oscuro">Erótico y oscuro</option>
+            <option value="violento y poético">Violento y poético</option>
+            <option value="ambiguo y perturbador">Ambiguo y perturbador</option>
+          </optgroup>
+          <option value="libre">✦ Libre (la IA elige)</option>
+          <option value="custom">✎ Escribir el mío...</option>
+        </select>
+        <input type="text" id="tono-custom" class="custom-input" placeholder="Describe el tono que buscas..." style="display:none; margin-top:8px">
+      </div>
+
+      <div>
+        <span class="section-label">Influencia literaria</span>
+        <select id="influencia" onchange="toggleCustom('influencia')">
+          <option value="">Ninguna en particular</option>
+          <optgroup label="— Latinoamérica —">
+            <option value="al estilo de Pablo Neruda">Pablo Neruda</option>
+            <option value="al estilo de Gabriela Mistral">Gabriela Mistral</option>
+            <option value="al estilo de García Márquez">García Márquez</option>
+            <option value="al estilo de Alejandra Pizarnik">Alejandra Pizarnik</option>
+            <option value="al estilo de Borges">Borges</option>
+            <option value="al estilo de Octavio Paz">Octavio Paz</option>
+            <option value="al estilo de Rulfo">Juan Rulfo</option>
+            <option value="al estilo de César Vallejo">César Vallejo</option>
+            <option value="al estilo de Clarice Lispector">Clarice Lispector</option>
+            <option value="al estilo de Isabel Allende">Isabel Allende</option>
+            <option value="al estilo de Cortázar">Cortázar</option>
+          </optgroup>
+          <optgroup label="— En inglés —">
+            <option value="al estilo de Edgar Allan Poe">Edgar Allan Poe</option>
+            <option value="al estilo de Sylvia Plath">Sylvia Plath</option>
+            <option value="al estilo de H.P. Lovecraft">H.P. Lovecraft</option>
+            <option value="al estilo de Virginia Woolf">Virginia Woolf</option>
+            <option value="al estilo de Emily Dickinson">Emily Dickinson</option>
+            <option value="al estilo de Anne Rice">Anne Rice</option>
+            <option value="al estilo de Patti Smith">Patti Smith</option>
+            <option value="al estilo de Chuck Palahniuk">Chuck Palahniuk</option>
+            <option value="al estilo de Neil Gaiman">Neil Gaiman</option>
+          </optgroup>
+          <optgroup label="— Europa —">
+            <option value="al estilo de Rumi">Rumi</option>
+            <option value="al estilo de Baudelaire">Baudelaire</option>
+            <option value="al estilo de Kafka">Kafka</option>
+            <option value="al estilo de Rilke">Rilke</option>
+            <option value="al estilo de Dostoievski">Dostoievski</option>
+          </optgroup>
+          <optgroup label="— Contemporáneos —">
+            <option value="al estilo de Ocean Vuong">Ocean Vuong</option>
+            <option value="al estilo de Rupi Kaur">Rupi Kaur</option>
+            <option value="al estilo de Maggie Nelson">Maggie Nelson</option>
+            <option value="al estilo de Jenny Zhang">Jenny Zhang</option>
+          </optgroup>
+          <option value="custom">✎ Escribir la mía...</option>
+        </select>
+        <input type="text" id="influencia-custom" class="custom-input" placeholder="Ej: al estilo de mi autor favorito..." style="display:none; margin-top:8px">
+      </div>
+
+      <div>
+        <span class="section-label">Cantidad de prompts</span>
+        <select id="cantidad">
+          <option value="3">3 variaciones</option>
+          <option value="4">4 variaciones</option>
+          <option value="5">5 variaciones</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-generate" id="btn-gen" onclick="generatePrompts()">
+      ✦ Invocar a darkwell ✦
+    </button>
+
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <!-- Output -->
+  <div id="output-section">
+    <div class="output-header">
+      <div class="divider"></div>
+      <p class="output-title">— Tus prompts literarios —</p>
+      <div class="divider"></div>
+    </div>
+    <div class="prompts-grid" id="prompts-container"></div>
+    <button class="regen-btn" onclick="generatePrompts()">↺ Regenerar prompts</button>
+  </div>
+</main>
+
+<footer>
+  Toda gran obra comienza con una pequeña chispa · darkwell espera siempre
+</footer>
+
+<div class="copy-feedback" id="copy-feedback">Prompt copiado al portapapeles</div>
+
+<script>
+let activeTab = 'frase';
+let imageBase64 = null;
+
+function toggleCustom(field) {
+  const select = document.getElementById(field);
+  const customInput = document.getElementById(field + '-custom');
+  if (select.value === 'custom') {
+    customInput.style.display = 'block';
+    customInput.focus();
+  } else {
+    customInput.style.display = 'none';
+  }
+}
+
+function getFieldValue(field) {
+  const select = document.getElementById(field);
+  if (select.value === 'custom') {
+    return document.getElementById(field + '-custom').value.trim() || 'libre';
+  }
+  return select.value;
+}
+
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  el.classList.add('active');
+  activeTab = tab;
+}
+
+function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    imageBase64 = e.target.result;
+    const preview = document.getElementById('image-preview');
+    preview.src = imageBase64;
+    preview.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+// Drag & drop
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    const fakeEvent = { target: { files: [file] } };
+    handleImageUpload(fakeEvent);
+  }
+});
+
+function getInputContent() {
+  switch(activeTab) {
+    case 'frase':
+      return document.getElementById('input-frase').value.trim();
+    case 'url': {
+      const url = document.getElementById('input-url').value.trim();
+      const desc = document.getElementById('input-url-desc').value.trim();
+      let content = '';
+      if (url) content += `Enlace/Video: ${url}\n`;
+      if (desc) content += `Descripción/Notas: ${desc}`;
+      return content.trim();
+    }
+    case 'imagen': {
+      const desc = document.getElementById('input-img-desc').value.trim();
+      let content = '';
+      if (imageBase64) content += '[El usuario ha subido una imagen para inspiración.]\n';
+      if (desc) content += `Descripción de la imagen: ${desc}`;
+      return content.trim();
+    }
+    case 'libre':
+      return document.getElementById('input-libre').value.trim();
+  }
+  return '';
+}
+
+async function generatePrompts() {
+  const content = getInputContent();
+  const forma = getFieldValue('forma');
+  const tono = getFieldValue('tono');
+  const influencia = getFieldValue('influencia');
+  const cantidad = document.getElementById('cantidad').value;
+
+  const errorEl = document.getElementById('error-msg');
+  errorEl.style.display = 'none';
+
+  if (!content && !imageBase64) {
+    errorEl.textContent = 'Por favor ingresa una frase, enlace o imagen para comenzar.';
+    errorEl.style.display = 'block';
+    return;
+  }
+
+  const btn = document.getElementById('btn-gen');
+  btn.disabled = true;
+    btn.innerHTML = `Invocando <span class="loading-dots"><span></span><span></span><span></span></span>`;
+
+  // Build prompt for Claude API
+  const systemPrompt = `Eres un maestro de la literatura hispana y la escritura creativa. Tu tarea es generar prompts inspiradores, ricos y evocadores para que un escritor pueda crear ${forma} con tono ${tono}${influencia ? ', ' + influencia : ''}. 
+
+Cada prompt debe ser una INSTRUCCIÓN CREATIVA detallada (no el poema en sí), que incluya:
+- El punto de partida emocional o sensorial
+- Una imagen central o metáfora sugerida
+- Una dirección narrativa o lírica específica
+- Algún elemento técnico o estético a explorar
+
+Los prompts deben ser en español, poéticos pero claros, y verdaderamente útiles para escribir. Responde SOLO con JSON válido, sin texto adicional.`;
+
+  const messages = [
+    {
+      role: 'user',
+      content: `A partir de esta inspiración:\n\n${content}\n\nGenera exactamente ${cantidad} prompts creativos distintos para escribir ${forma} con tono ${tono}${influencia ? ', ' + influencia : ''}.\n\nResponde con este JSON exacto:\n{\n  "prompts": [\n    {\n      "titulo": "Título evocador corto",\n      "forma": "Nombre de la forma literaria",\n      "prompt": "El prompt detallado de 3-5 oraciones"\n    }\n  ]\n}`
+    }
+  ];
+
+  // Include image if available
+  if (imageBase64 && activeTab === 'imagen') {
+    const base64Data = imageBase64.split(',')[1];
+    const mimeMatch = imageBase64.match(/data:([^;]+);/);
+    const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    messages[0].content = [
+      { type: 'image', source: { type: 'base64', media_type: mimeType, data: base64Data } },
+      { type: 'text', text: messages[0].content }
+    ];
+  }
+
+  try {
+    const response = await fetch('/.netlify/functions/claude', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1800,
+        system: systemPrompt,
+        messages
+      })
+    });
+
+    const raw = await response.text();
+    let data;
+    try { data = JSON.parse(raw); } catch(e) { throw new Error('Respuesta inválida del servidor: ' + raw.slice(0, 100)); }
+
+    if (data.error) {
+      throw new Error(typeof data.error === 'string' ? data.error : (data.error.message || JSON.stringify(data.error)));
+    }
+
+    const text = (data.content || []).map(i => i.text || '').join('');
+    if (!text) throw new Error('La IA no devolvió texto. Intenta de nuevo.');
+    const clean = text.replace(/```json|```/g, '').trim();
+    let parsed;
+    try { parsed = JSON.parse(clean); } catch(e) { throw new Error('No se pudo leer la respuesta. Intenta de nuevo.'); }
+
+    renderPrompts(parsed.prompts);
+
+  } catch (err) {
+    console.error(err);
+    errorEl.innerHTML = `Hubo un error al consultar la API. Asegúrate de estar ejecutando esto en un entorno con acceso a la API de Anthropic.<br><small>${err.message}</small>`;
+    errorEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '✦ Invocar a darkwell ✦';
+  }
+}
+
+function renderPrompts(prompts) {
+  const container = document.getElementById('prompts-container');
+  container.innerHTML = '';
+
+  prompts.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'prompt-card';
+    card.innerHTML = `
+      <span class="prompt-number">${['I','II','III','IV','V'][i]}</span>
+      <span class="prompt-form-label">${p.forma || p.titulo}</span>
+      <p class="prompt-text">${p.prompt}</p>
+      <div class="prompt-actions">
+        <button class="btn-small btn-copy" onclick="copyPrompt(this, \`${escapeBacktick(p.prompt)}\`)">Copiar</button>
+        <button class="btn-small btn-expand" onclick="toggleWriting(this)">Escribir aquí →</button>
+      </div>
+      <div class="writing-area">
+        <textarea placeholder="Comienza a escribir tu ${p.forma || 'obra'} aquí..."></textarea>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+
+  document.getElementById('output-section').style.display = 'block';
+  document.getElementById('output-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function escapeBacktick(str) {
+  return str.replace(/`/g, '\\`').replace(/\$/g, '\\$');
+}
+
+function copyPrompt(btn, text) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '¡Copiado!';
+    setTimeout(() => btn.textContent = 'Copiar', 2000);
+    const fb = document.getElementById('copy-feedback');
+    fb.classList.add('show');
+    setTimeout(() => fb.classList.remove('show'), 2500);
+  });
+}
+
+function toggleWriting(btn) {
+  const area = btn.closest('.prompt-card').querySelector('.writing-area');
+  const visible = area.style.display === 'block';
+  area.style.display = visible ? 'none' : 'block';
+  btn.textContent = visible ? 'Escribir aquí →' : 'Cerrar editor';
+  if (!visible) area.querySelector('textarea').focus();
+}
+</script>
+</body>
+</html>
